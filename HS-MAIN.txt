@@ -1,5 +1,5 @@
 {==================================================================
-                  天道围猎主图·最小阻力线行为分析系统
+                       最小阻力线行为分析系统
 ==================================================================}
 
 { ============ 一：总开关 ============ }
@@ -21,7 +21,6 @@ ANTI_TRAP_FLT     :=1;
 TRC_ON            :=1;
 RS_ON             :=1;
 
-{ --- 双线强化与洗盘开关（1=开启，0=关闭对照） --- }
 TRAP_EDGE_ON      :=1;
 LOW_RES_ON        :=1;
 LOW_RES_MARK      :=1;
@@ -30,6 +29,11 @@ WASH_CHK_ON       :=1;
 M15_WP_ON         :=1;
 M15_WP_MARK       :=1;
 ANG_FLT_ON        :=1;
+M15_OPEN_FLT_ON   :=1;
+M10_OPEN_ON       :=1;
+
+LIVE_CONFIRM_ON   :=1;
+PRD_DEBUG         :=0;
 
 { --- 埃尔德冲力 --- }
 ELDER_ON          :=1;
@@ -40,45 +44,49 @@ ELD_SLOW          :=26;
 ELD_SIG           :=9;
 
 { ============ 二：周期识别 ============ }
-{ 注意：PERIOD 取值在不同客户端版本不完全一致，可临时用 DRAWNUMBER_FIX(ISLASTBAR,0.5,0.5,0,PERIOD) 核对当前周期数值 }
 DAY_PRD           :=5;
+M15_PRD           :=1;
+M30_PRD           :=2;
+MID_PRD1          :=3;
+MID_PRD2          :=4;
 MIN_MAX           :=4;
 MULTI_MIN         :=8;
 
 IS_DAY_BAR        :=PERIOD = DAY_PRD;
-IS_MIN_BAR        :=(PERIOD >= 0 AND PERIOD <= MIN_MAX) OR PERIOD = MULTI_MIN;
-IS_M15_BAR        :=PERIOD = 1;
-IS_M30_BAR        :=PERIOD = 2 OR PERIOD = 8;
-IS_SWING          :=PERIOD >= DAY_PRD AND PERIOD <> MULTI_MIN;
+IS_M15_BAR        :=PERIOD = M15_PRD;
+IS_M10_BAR        :=PERIOD = MULTI_MIN;
+IS_MIN_BAR        :=(PERIOD >= 0 AND PERIOD <= MIN_MAX) OR IS_M10_BAR;
+IS_M30_BAR        :=PERIOD = M30_PRD OR IS_M10_BAR;
+IS_SWING          :=PERIOD >= DAY_PRD AND NOT(IS_M10_BAR);
 CHIP_VALID        :=IS_DAY_BAR;
 
-{ ============ 三：核心参数（洪荒洗盘二杀 · 严苛主升开始） ============ }
-V_DYS             :=IF(IS_MIN_BAR,5,12);
+{ ============ 三：核心参数（10分钟专项） ============ }
+V_DYS             :=IF(IS_M15_BAR,8,IF(IS_MIN_BAR,6,12));
 V_SHORT           :=3;
 V_FLOOR_R         :=0.15;
 EX_RAT_CAP        :=9;
-TRD_PACE_N        :=IF(IS_MIN_BAR,20,24);
-VOL_HI_TH         :=IF(IS_M30_BAR,2.10,IF(IS_MIN_BAR,1.95,1.65));
-MID_VOL_MIN       :=IF(IS_M30_BAR,1.35,IF(IS_MIN_BAR,1.30,1.25));
+TRD_PACE_N        :=IF(IS_M15_BAR,16,IF(IS_MIN_BAR,18,24));
+VOL_HI_TH         :=IF(IS_M30_BAR,2.10,IF(IS_M15_BAR,1.85,IF(IS_MIN_BAR,1.90,1.65)));
+MID_VOL_MIN       :=IF(IS_M30_BAR,1.35,IF(IS_M15_BAR,1.25,IF(IS_MIN_BAR,1.28,1.25)));
 
-SZ_STD_N          :=IF(IS_MIN_BAR,12,60);
-WARM_EXTRA        :=15;
-WARM_MIN          :=45;
+SZ_STD_N          :=IF(IS_M15_BAR,16,IF(IS_MIN_BAR,14,60));
+WARM_EXTRA        :=12;
+WARM_MIN          :=40;
 WARM_N            :=MAX(SZ_STD_N + WARM_EXTRA,WARM_MIN);
 SZ_STD_MIN        :=0.005;
 SZ_STD_FB         :=0.02;
 
-ER_N              :=10;
-ER_SM             :=5;
+ER_N              :=IF(IS_M15_BAR,8,IF(IS_MIN_BAR,7,10));
+ER_SM             :=IF(IS_M15_BAR,4,IF(IS_MIN_BAR,4,5));
 ER_NEUTRAL        :=0.5;
 ER_SWITCH         :=0.55;
-ATR_N1            :=10;
-ATR_N2            :=20;
-ATR_N3            :=36;
+ATR_N1            :=IF(IS_M15_BAR,8,IF(IS_MIN_BAR,7,10));
+ATR_N2            :=IF(IS_M15_BAR,16,IF(IS_MIN_BAR,14,20));
+ATR_N3            :=IF(IS_M15_BAR,32,IF(IS_MIN_BAR,28,36));
 ATR_MIDW          :=0.6;
-VCP_N             :=50;
+VCP_N             :=IF(IS_M15_BAR,48,IF(IS_MIN_BAR,40,50));
 VCP_ATR_N         :=5;
-BB_N              :=20;
+BB_N              :=IF(IS_M15_BAR,16,IF(IS_MIN_BAR,14,20));
 BB_K              :=4;
 VCP_W_ATR         :=0.5;
 VCP_W_BBW         :=5;
@@ -99,13 +107,13 @@ DIR_FB            :=0.65;
 FLOW_PEN          :=0.80;
 DARK_BASE         :=0.55;
 DARK_N_F          :=2;
-DARK_N_S          :=5;
+DARK_N_S          :=IF(IS_M15_BAR,4,IF(IS_MIN_BAR,4,5));
 DARK_BAND         :=0.15;
 
 TRD_MIN           :=240;
 
 { --- 状态一：水下建仓 --- }
-BASE_N            :=55;
+BASE_N            :=IF(IS_M15_BAR,48,IF(IS_MIN_BAR,42,55));
 ACC_POS_MX        :=0.30;
 ACC_DARK_N        :=10;
 ACC_DARK_MN       :=5;
@@ -128,7 +136,7 @@ CHIP_POS_MX       :=0.40;
 SPR_N             :=5;
 SPR_VOL_R         :=0.65;
 SPR_MID_K         :=0.9;
-CHIP_CD           :=IF(IS_MIN_BAR,18,14);
+CHIP_CD           :=IF(IS_M15_BAR,16,IF(IS_MIN_BAR,14,14));
 PEAK_W_MAX        :=32.0;
 TRAP_HI_LIM       :=72.0;
 TRAP_COST_K       :=0.97;
@@ -136,9 +144,10 @@ TRAP_SHD_K        :=1.25;
 TRAP_HI_K         :=0.988;
 CC_MID_TOL        :=0.994;
 
-{ --- 高位衰竭与假突破参数 --- }
+{ --- 高位衰竭与假突破 --- }
 RECENT_N          :=10;
 TOP_VOL_X         :=1.7;
+TOP_DN_VOL_K      :=1.15;
 TOP_CHG           :=1.5;
 TOP_DROP          :=-2.8;
 TOP_POS           :=0.62;
@@ -149,42 +158,41 @@ IDX_HI_TOL        :=0.97;
 IDX_BODY_ATR      :=0.75;
 EXH_CD            :=3;
 
-HH_REF_N          :=IF(IS_MIN_BAR,20,15);
+HH_REF_N          :=IF(IS_M15_BAR,16,IF(IS_MIN_BAR,14,15));
 HO_GAP_PCT        :=1.5;
 HO_VOL_R          :=1.20;
 WREB_POS          :=0.45;
 WREB_VOL_R        :=1.15;
 
-{ --- 右侧点火与主升开始参数（严苛防诱多） --- }
+{ --- 右侧点火与主升开始 --- }
 WAS_ACCUM_N       :=14;
 IGN_POS_MX        :=0.55;
 DARK_IGN          :=0.18;
 ACCEL_IGN         :=0.022;
-SPARK_CD          :=IF(IS_M30_BAR,18,IF(IS_MIN_BAR,16,8));
+SPARK_CD          :=IF(IS_M30_BAR,18,IF(IS_M15_BAR,12,IF(IS_MIN_BAR,14,8)));
 MICRO_MA          :=0.005;
 MICRO_VR          :=1.65;
-IGN_VR            :=IF(IS_M30_BAR,2.00,IF(IS_MIN_BAR,1.85,1.60));
 IGN_LRL_TOL       :=1.003;
 IGN_Z_MAX         :=2.00;
 FLT_BRK_N         :=8;
-M30_BOX_N         :=IF(IS_M30_BAR,48,IF(IS_MIN_BAR,40,20));
+M30_BOX_N         :=IF(IS_M30_BAR,48,IF(IS_M15_BAR,32,IF(IS_MIN_BAR,28,20)));
 
 HONG_POS_MX       :=0.60;
-HONG_VR           :=IF(IS_M30_BAR,2.20,IF(IS_MIN_BAR,2.10,1.85));
+HONG_VR           :=IF(IS_M30_BAR,2.20,IF(IS_M15_BAR,1.95,IF(IS_MIN_BAR,2.00,1.85)));
 MAIN_POS_MX       :=0.60;
 MAIN_UP_K         :=1.35;
 MAIN_HOLD_K       :=0.88;
 MAIN_WAVE_K       :=1.75;
-M_START_VR_K      :=1.12;
+M_START_VR_K      :=1.10;
 M_START_BD_R      :=0.48;
 
-{ --- 低阻高赔率参数 --- }
-LRES_SPC_MIN      :=IF(IS_MIN_BAR,3.5,8.0);
+{ --- 低阻高赔率 --- }
+LRES_SPC_MIN      :=IF(IS_M15_BAR,3.0,IF(IS_MIN_BAR,3.2,8.0));
 LRES_Z_MAX        :=1.60;
 LRES_VCP_MIN      :=55;
 LRES_CL_MIN       :=0.60;
 LRES_VOL_MIN      :=1.35;
-LRES_CD           :=IF(IS_MIN_BAR,16,8);
+LRES_CD           :=IF(IS_M15_BAR,12,IF(IS_MIN_BAR,14,8));
 
 { --- 猎狐 --- }
 FOX_POS           :=0.30;
@@ -205,66 +213,67 @@ GZ_BASE_N         :=20;
 GZ_CD             :=8;
 
 { --- 试错埋伏 --- }
-SHR_R             :=0.78;
-BODY_SH           :=0.35;
-MA_UP             :=1.03;
-EXH_POS           :=0.35;
-TRY_POS           :=0.26;
-TRY_CD            :=12;
+SHR_R             :=0.82;
+BODY_SH           :=0.42;
+MA_UP             :=1.025;
+EXH_POS           :=0.40;
+TRY_POS           :=0.32;
+TRY_CD            :=IF(IS_M15_BAR,10,IF(IS_MIN_BAR,12,12));
 
 { --- 持仓 / 止损 --- }
-HOLD_MAX          :=IF(IS_MIN_BAR,240,60);
+HOLD_MAX          :=IF(IS_M15_BAR,160,IF(IS_MIN_BAR,220,60));
 ATR_X_BASE        :=1.05;
 ATR_X_VCP         :=0.20;
 ATR_X_CHOP        :=0.10;
 VCP_HI            :=80;
 ER_TREND          :=0.7;
 CR_NRM            :=0.948;
-CR_MIN            :=0.984;
-DYN_G1            :=12;
+CR_MIN            :=IF(IS_M15_BAR,0.986,IF(IS_MIN_BAR,0.985,0.984));
+DYN_G1            :=IF(IS_M15_BAR,6,IF(IS_MIN_BAR,8,12));
 DYN_X1            :=0.85;
-DYN_G2            :=25;
+DYN_G2            :=IF(IS_M15_BAR,12,IF(IS_MIN_BAR,16,25));
 DYN_X2            :=0.70;
-STR_GAIN_PCT      :=20;
+STR_GAIN_PCT      :=IF(IS_M15_BAR,10,IF(IS_MIN_BAR,12,20));
 
 RR_CAP            :=20;
 RSK_MIN_ATR       :=0.1;
 
-{ --- 最小阻力线（减滞后 + 滞回防抖参数） --- }
+{ --- 最小阻力线（10M 放宽平滑定型版） --- }
 LRL_DAY_N         :=8;
-LRL_MID_N         :=5;
-LRL_M30_N         :=5;
-LRL_MIN_N         :=4;
-LRL_VR_N          :=6;
-LRL_VR_CAP        :=3.5;
-LRL_POS_W         :=10;
-LRL_ALP_BASE      :=0.20;
-LRL_ALP_GAIN      :=0.32;
-LRL_ALP_MIN       :=0.09;
-LRL_ALP_MAX       :=0.48;
-LRL_FLAT_D        :=0.036;
-LRL_FLAT_M        :=0.018;
-LRL_FLAT_K        :=0.016;
-LRL_TURN_CD       :=4;
-MAIN_TURN_CD      :=6;
-MAIN_SLP_K        :=1.50;
-LRL_W_VR          :=0.55;
-LRL_POS_PEN       :=0.03;
-LRL_ER_MIX        :=0.65;
+LRL_MID_N         :=6;
+LRL_M30_N         :=6;
+LRL_M15_N         :=6;
+LRL_MIN_N         :=5;
+LRL_VR_N          :=8;
+LRL_VR_CAP        :=3.2;
+LRL_POS_W         :=14;
+LRL_ALP_BASE      :=0.115;
+LRL_ALP_GAIN      :=0.21;
+LRL_ALP_MIN       :=0.055;
+LRL_ALP_MAX       :=0.32;
+LRL_FLAT_D        :=0.030;
+LRL_FLAT_M        :=IF(IS_M15_BAR,0.012,IF(IS_MIN_BAR,0.015,0.014));
+LRL_FLAT_K        :=0.012;
+LTURN_CD          :=5;
+MTURN_CD          :=6;
+MAIN_SLP_K        :=1.25;
+LRL_W_VR          :=0.40;
+LRL_POS_PEN       :=0.018;
+LRL_ER_MIX        :=0.50;
 LRL_TURN_TOL      :=0.000;
 LRL_ER_BASE       :=0.65;
 LRL_SC_OFS        :=0.65;
-LRL_SM_SC_N       :=2;
-LRL_SM_ALP_N      :=2;
-LRL_SM_SLP_N      :=2;
-LRL_BULL_TOL      :=1.001;
+LRL_SM_SC_N       :=4;
+LRL_SM_ALP_N      :=4;
+LRL_SM_SLP_N      :=5;
+LRL_BTOL          :=1.000;
 
-{ --- 阻力线上升角度量化参数（>= 30度门槛） --- }
+{ --- 阻力线角度 --- }
 ANG_MIN_DEG       :=30.0;
-ANG_SLP_REF       :=IF(IS_MIN_BAR,0.18,0.45);
+ANG_SLP_REF       :=IF(IS_M15_BAR,0.11,IF(IS_MIN_BAR,0.13,0.38));
 ANG_MAX_DEG       :=85.0;
 
-{ --- 洪荒洗盘与二杀参数 --- }
+{ --- 洗盘与二杀 --- }
 WASH_POS_MX       :=0.55;
 WASH_VOL_MX       :=1.05;
 WASH_DARK_N       :=5;
@@ -273,35 +282,35 @@ WASH_REC_K        :=0.55;
 WASH_LOW_N        :=4;
 W_SHD_MIN_R       :=0.25;
 
-RHY_WIN_N         :=75;
-RHY_PUSH_PCT      :=7.5;
-RHY_DROP_PCT      :=3.2;
+RHY_WIN_N         :=IF(IS_M15_BAR,64,IF(IS_MIN_BAR,55,75));
+RHY_PUSH_PCT      :=IF(IS_M15_BAR,5.5,IF(IS_MIN_BAR,5.0,7.5));
+RHY_DROP_PCT      :=IF(IS_M15_BAR,2.4,IF(IS_MIN_BAR,2.2,3.2));
 RHY_F1_MIN        :=3;
 RHY_F2_MIN        :=2;
-RHY_MARK_CD       :=IF(IS_M30_BAR,16,IF(IS_MIN_BAR,16,8));
-RHY_MIN_BARS      :=50;
+RHY_MARK_CD       :=IF(IS_M30_BAR,16,IF(IS_M15_BAR,12,IF(IS_MIN_BAR,14,8)));
+RHY_MIN_BARS      :=40;
 RHY_F2_WIN        :=12;
 RHY_F1_LAG        :=10;
-RHY_F1_WIN        :=40;
+RHY_F1_WIN        :=32;
 RHY_MID_LAG       :=2;
-RHY_MID_WIN       :=20;
+RHY_MID_WIN       :=16;
 RHY_LO_LAG        :=1;
-RHY_LO_WIN        :=14;
-RHY_PULL_WIN      :=30;
-RHY_PULL_K        :=0.97;
+RHY_LO_WIN        :=12;
+RHY_PULL_WIN      :=24;
+RHY_PULL_K        :=0.975;
 RHY_LL_N          :=6;
-RHY_FL2_MINB      :=35;
+RHY_FL2_MINB      :=28;
 RHY_CROSS_K       :=0;
 FL2_VOL_MAX       :=1.25;
 
-{ --- 15分钟走稳/突破过滤参数 --- }
+{ --- 短周期走稳/突破闸门 --- }
 M15_LOW_N         :=3;
 M15_LRL_TOL       :=0.998;
-M15_BRK_VR        :=1.35;
-M15_WP_CD         :=12;
+M15_BRK_VR        :=1.30;
+M15_WP_CD         :=10;
+M15_BOX_N         :=16;
 
-{ --- 操盘痕迹与大盘强弱参数 --- }
-TRC_CD            :=IF(IS_MIN_BAR,10,6);
+TRC_CD            :=IF(IS_MIN_BAR,12,6);
 
 { --- 绘图 --- }
 EPS               :=0.0001;
@@ -336,6 +345,8 @@ WARM_OK           :=N_BAR > WARM_N;
 IN_SESS           :=FROMOPEN > 0 AND FROMOPEN < TRD_MIN;
 IS_LAST_K         :=ISLASTBAR;
 IS_LIVE           :=IS_LAST_K AND IN_SESS AND IS_DAY_BAR;
+IS_FORMING        :=IS_LAST_K AND IN_SESS;
+LIVE_OK           :=IF(LIVE_CONFIRM_ON = 1,NOT(IS_FORMING),1);
 
 V_CALC            :=VOL;
 
@@ -350,6 +361,13 @@ B_BODY            :=ABS(C - O);
 B_UP_SHD          :=H - MAX(C,O);
 B_DN_SHD          :=MIN(C,O) - L;
 TR_BASE           :=MAX(MAX(H - L,ABS(H - PREV_C)),ABS(L - PREV_C));
+
+NEW_DAY_F         :=DATE <> REF(DATE,1);
+OPEN_FLT_PRD      :=IS_M15_BAR OR (IS_M10_BAR AND M10_OPEN_ON = 1);
+M15_BAR_IDX       :=IF(OPEN_FLT_PRD,IF(SUM(NEW_DAY_F,0) > 0,BARSLAST(NEW_DAY_F) + 1,N_SAFE),8);
+M15_OPEN_OK       :=IF(M15_OPEN_FLT_ON = 1 AND OPEN_FLT_PRD AND M15_BAR_IDX <= 2,
+                  (C - L) / RNG_SAFE >= 0.72 AND B_UP_SHD <= B_BODY * 0.35,
+                  1);
 
 { ============ 五：效率比 / ATR / VCP ============ }
 NET_CHG           :=IF(N_BAR > ER_N,ABS(C - REF(C,ER_N)),ABS(C - FIRST_C));
@@ -378,31 +396,34 @@ VCP_HH            :=HHV(VCP_COMP,VCP_N);
 VCP_LL            :=LLV(VCP_COMP,VCP_N);
 VCP_ENERGY        :=MIN(MAX((VCP_HH - VCP_COMP) / MAX(VCP_HH - VCP_LL,EPS) * 100,0),100);
 
-{ ============ 六：最小阻力线（减滞后 + 滞回防抖 + 阻力线下封锁） ============ }
+{ ============ 六：最小阻力线 ============ }
 LRL_N             :=IF(IS_SWING,LRL_DAY_N,
-                  IF(PERIOD = 3 OR PERIOD = 4,LRL_MID_N,
-                  IF(PERIOD = 2 OR PERIOD = 8,LRL_M30_N,LRL_MIN_N)));
+                  IF(PERIOD = MID_PRD1 OR PERIOD = MID_PRD2,LRL_MID_N,
+                  IF(IS_M30_BAR,LRL_M30_N,
+                  IF(IS_M15_BAR,LRL_M15_N,LRL_MIN_N))));
 
-LRL_NET           :=IF(N_BAR > LRL_N,ABS(C - REF(C,LRL_N)),ABS(C - FIRST_C));
+LRL_C_BASE        :=IF(LRL_SM_ON = 1,EMA(C,2),C);
+LRL_NET           :=IF(N_BAR > LRL_N,ABS(LRL_C_BASE - REF(LRL_C_BASE,LRL_N)),ABS(LRL_C_BASE - FIRST_C));
 LRL_PATH          :=IF(N_BAR > LRL_N,SUM(ABS_DC,LRL_N),SUM(ABS_DC,0));
 LRL_ER_LOC        :=IF(LRL_PATH > EPS,MIN(LRL_NET / MAX(LRL_PATH,EPS),1),ER_NEUTRAL);
 LRL_ER            :=LRL_ER_MIX * LRL_ER_LOC + (1 - LRL_ER_MIX) * W_ER;
 
 LRL_LL_W          :=LLV(L,LRL_POS_W);
 LRL_HH_W          :=HHV(H,LRL_POS_W);
-LRL_POS_V         :=(C - LRL_LL_W) / MAX(LRL_HH_W - LRL_LL_W,EPS);
+LRL_POS_V         :=(LRL_C_BASE - LRL_LL_W) / MAX(LRL_HH_W - LRL_LL_W,EPS);
 
 LRL_VOL_MA        :=IF(N_BAR >= LRL_VR_N,MA(V_CALC,LRL_VR_N),SUM(V_CALC,0) / N_SAFE);
-LRL_VR_F          :=MIN(V_CALC / MAX(LRL_VOL_MA,EPS),LRL_VR_CAP) / LRL_VR_CAP;
-LRL_POS_B         :=(C - L) / RNG_SAFE;
+LRL_VR_F          :=MIN(EMA(V_CALC,2) / MAX(LRL_VOL_MA,EPS),LRL_VR_CAP) / LRL_VR_CAP;
+LRL_POS_B         :=EMA((C - L) / RNG_SAFE,2);
 LRL_DRIVE         :=LRL_W_VR * LRL_VR_F + (1 - LRL_W_VR) * LRL_POS_B;
 LRL_SCORE         :=(LRL_DRIVE - LRL_POS_V * LRL_POS_PEN) * (LRL_ER_BASE + LRL_ER);
 
-LRL_SC_SM         :=EMA(LRL_SCORE,LRL_SM_SC_N);
+LRL_SC_SM         :=IF(LRL_SM_ON = 1,EMA(LRL_SCORE,LRL_SM_SC_N),LRL_SCORE);
 LRL_ALP_RAW       :=MIN(MAX(LRL_ALP_BASE + LRL_ALP_GAIN * LRL_ER * MAX(LRL_SC_SM + LRL_SC_OFS,0),
                   LRL_ALP_MIN),LRL_ALP_MAX);
 LRL_ALPHA         :=IF(LRL_SM_ON = 1,EMA(LRL_ALP_RAW,LRL_SM_ALP_N),LRL_ALP_RAW);
-LRL_LINE          :=DMA(C,LRL_ALPHA);
+LRL_LINE_RAW      :=DMA(LRL_C_BASE,LRL_ALPHA);
+LRL_LINE          :=IF(LRL_SM_ON = 1,EMA(LRL_LINE_RAW,2),LRL_LINE_RAW);
 
 LRL_P1            :=IF(N_BAR > 1,REF(LRL_LINE,1),LRL_LINE);
 LRL_P2            :=IF(N_BAR > 2,REF(LRL_LINE,2),LRL_P1);
@@ -414,28 +435,23 @@ LRL_SLP_P1        :=IF(N_BAR > 1,REF(LRL_SLOPE_P,1),LRL_SLOPE_P);
 LRL_FLAT_TH       :=IF(IS_SWING,LRL_FLAT_D,LRL_FLAT_M)
                   + LRL_FLAT_K * ATR_SAFE / MAX(C,EPS) * 100;
 
-{ 阻力线斜率量化为直观角度（0 ~ 85度）：相对基准斜率做平滑映射 }
 LRL_ANG_RAW       :=MAX(LRL_SLOPE_P,0) / MAX(ANG_SLP_REF,EPS) * ANG_MIN_DEG;
 LRL_ANG_DEG       :=MIN(MAX(LRL_ANG_RAW,0),ANG_MAX_DEG);
 LRL_ANG_30_OK     :=IF(ANG_FLT_ON = 1,LRL_ANG_DEG >= ANG_MIN_DEG,1);
 ANG_IS_GRN        :=LRL_ANG_DEG >= ANG_MIN_DEG;
 
 LRL_UP_TRIG       :=LRL_SLOPE_P > LRL_FLAT_TH * MAIN_UP_K AND C > LRL_LINE AND LRL_LINE > LRL_P1;
-LRL_UP_KEEP       :=LRL_SLOPE_P > LRL_FLAT_TH * MAIN_HOLD_K AND C >= LRL_LINE * 0.998;
+LRL_UP_KEEP       :=LRL_SLOPE_P > LRL_FLAT_TH * MAIN_HOLD_K AND C >= LRL_LINE * 0.996;
 LRL_UP_PRE        :=IF(N_BAR > 1,REF(LRL_UP_TRIG,1),0);
 
-LRL_UP_RAW        :=LRL_UP_TRIG OR (LRL_UP_PRE AND LRL_UP_KEEP);
-LRL_DN_RAW        :=LRL_SLOPE_P < -LRL_FLAT_TH AND C < LRL_LINE;
-LRL_FLAT_RAW      :=NOT(LRL_UP_RAW) AND NOT(LRL_DN_RAW);
-
-LRL_UP            :=LRL_UP_RAW;
-LRL_DN            :=LRL_DN_RAW;
-LRL_FLAT          :=LRL_FLAT_RAW;
+LRL_UP            :=LRL_UP_TRIG OR (LRL_UP_PRE AND LRL_UP_KEEP);
+LRL_DN            :=LRL_SLOPE_P < -LRL_FLAT_TH AND C < LRL_LINE;
+LRL_FLAT          :=NOT(LRL_UP) AND NOT(LRL_DN);
 
 LRL_UP_STRICT     :=LRL_UP AND C > LRL_LINE AND C > O AND C > PC1
-                  AND LRL_SLOPE_P > LRL_SLP_P1 AND LRL_ANG_30_OK
-                  AND IF(IS_M30_BAR,LRL_SLOPE_P > LRL_FLAT_TH * 1.35,
-                  IF(IS_MIN_BAR,LRL_SLOPE_P > LRL_FLAT_TH * 1.15,1));
+                  AND LRL_SLOPE_P >= LRL_SLP_P1 * 0.90 AND LRL_ANG_30_OK
+                  AND IF(IS_M30_BAR,LRL_SLOPE_P > LRL_FLAT_TH * 1.18,
+                  IF(IS_MIN_BAR,LRL_SLOPE_P > LRL_FLAT_TH * 0.95,1));
 
 LRL_ST            :=IF(LRL_UP,1,IF(LRL_DN,-1,0));
 LRL_ST_P1         :=IF(N_BAR > 1,REF(LRL_ST,1),LRL_ST);
@@ -446,25 +462,24 @@ C_BIAS_LRL        :=(C - LRL_LINE) / MAX(LRL_LINE,EPS);
 LRL_Z_SPACE       :=(C - LRL_LINE) / ATR_SAFE;
 SZ_DN_COEF        :=IF(C_BIAS_LRL > BIAS_TH,DN_C_UP,DN_C_NRM);
 
-{ 阻力线下屏蔽多头硬闸门：价格必须在阻力线上方且阻力线自身不走弱 }
-LRL_BULL_OK       :=C > LRL_LINE * LRL_BULL_TOL AND NOT(LRL_DN) AND LRL_LINE >= LRL_P1;
+LRL_BULL_OK       :=C > LRL_LINE * LRL_BTOL AND NOT(LRL_DN) AND LRL_LINE >= LRL_P1;
 
 LRL_UP_P1         :=IF(N_BAR > 1,REF(LRL_UP,1),0);
 LRL_FLAT_P1       :=IF(N_BAR > 1,REF(LRL_FLAT,1),0);
 LRL_DN_P1         :=IF(N_BAR > 1,REF(LRL_DN,1),0);
 
 LRL_TURN_UP_R     :=N_BAR > 2 AND LRL_UP_STRICT AND NOT(LRL_UP_P1)
-                  AND (LRL_LINE > LRL_P2 * (1 - LRL_TURN_TOL) AND C > LRL_LINE AND C > O);
+                  AND LRL_LINE > LRL_P2 * (1 - LRL_TURN_TOL);
 LRL_TURN_DN_R     :=N_BAR > 2 AND LRL_DN AND NOT(LRL_DN_P1)
                   AND (LRL_LINE <= LRL_P2 * (1 + LRL_TURN_TOL) OR C < LRL_LINE);
 
-LRL_TUP_CD        :=IF(N_BAR > LRL_TURN_CD,REF(COUNT(LRL_TURN_UP_R,LRL_TURN_CD),1),0);
-LRL_TDN_CD        :=IF(N_BAR > LRL_TURN_CD,REF(COUNT(LRL_TURN_DN_R,LRL_TURN_CD),1),0);
+LRL_TUP_CD        :=IF(N_BAR > LTURN_CD,REF(COUNT(LRL_TURN_UP_R,LTURN_CD),1),0);
+LRL_TDN_CD        :=IF(N_BAR > LTURN_CD,REF(COUNT(LRL_TURN_DN_R,LTURN_CD),1),0);
 
 LRL_TURN_UP       :=LRL_TURN_UP_R AND LRL_TUP_CD = 0;
 LRL_TURN_DN       :=LRL_TURN_DN_R AND LRL_TDN_CD = 0;
 
-{ ============ 七：量能与量能强势区 ============ }
+{ ============ 七：量能 ============ }
 V_MA              :=IF(N_BAR >= V_DYS,MA(V_CALC,V_DYS),SUM(V_CALC,0) / N_SAFE);
 V_MA_SAFE         :=MAX(V_MA,V_CALC * V_FLOOR_R);
 V_MAS             :=IF(N_BAR >= V_SHORT,MA(V_CALC,V_SHORT),SUM(V_CALC,0) / N_SAFE);
@@ -501,7 +516,7 @@ VTRD_OK           :=SZ_SLW_UP OR VOL_SLW_UP;
 
 VOL_STR_HI        :=VOL_RATIO >= VOL_HI_TH AND V_UP_S AND VOL_SLW_UP AND SZ_SLW_UP;
 MID_LOW_V_FLT     :=VOL_RATIO >= MID_VOL_MIN AND V_UP_S AND VOL_SLW_UP AND SZ_SLW_UP
-                  AND NOT(LRL_DN) AND NOT(LRL_FLAT);
+                  AND LRL_UP;
 
 { ============ 九：暗流 ============ }
 X_PDIR            :=IF(C > PREV_C,1,IF(C < PREV_C,-1,0));
@@ -515,6 +530,8 @@ M_DARK            :=DARK_W * M_DARK_F + (1 - DARK_W) * M_DARK_S;
 M_DARK_P1         :=IF(N_BAR > 1,REF(M_DARK,1),M_DARK);
 DARK_ACCEL        :=M_DARK - M_DARK_P1;
 DARK_UP_FLAG      :=M_DARK > M_DARK_P1;
+
+FLOW_UP           :=SZ_UP_FLAG AND DARK_UP_FLAG;
 
 { ============ 十：埃尔德冲力 ============ }
 E_EMA_T           :=EMA(C,ELD_N);
@@ -535,7 +552,7 @@ HH_BASE           :=HHV(H,BASE_N);
 HH_RECENT         :=HHV(C,RECENT_N);
 POS_60            :=(C - LLV_BASE) / MAX(HH_BASE - LLV_BASE,EPS);
 DARK_POS10        :=COUNT(M_DARK > 0,ACC_DARK_N);
-TREND_AMP_OK      :=HH_BASE >= LLV_BASE * 1.10;
+TREND_AMP_OK      :=HH_BASE >= LLV_BASE * IF(IS_M15_BAR,1.06,1.10);
 
 CC_85             :=COST(85);
 CC_15             :=COST(15);
@@ -579,14 +596,14 @@ MAIN_ACCUM        :=ACC_LOW_POS AND ACC_DARK_S AND WASH_VOL_OK AND LRL_NOT_C
 MAIN_ACCUM_P1     :=IF(N_BAR > 1,REF(MAIN_ACCUM,1),0);
 ACCUM_SIG         :=MAIN_ACCUM AND NOT(MAIN_ACCUM_P1);
 
-{ ============ 十三：筹码锁死、弹簧与洪荒真洗盘 ============ }
+{ ============ 十三：筹码锁死、弹簧与真洗盘 ============ }
 TRV_OK            :=CAPITAL > 0;
 TRV_VAL           :=IF(TRV_OK,V_CALC / CAPITAL * 100,0);
 TRV_E5            :=EMA(TRV_VAL,TRV_N1);
 TRV_E20           :=EMA(TRV_VAL,TRV_N2);
 CHIP_L_VOL        :=IF(TRV_OK,TRV_E5 < TRV_E20 * TRV_LOW_R,V_CALC < V_MA_SAFE);
 
-CHIP_TIGHT        :=IF(CHIP_VALID,CHIP_SQZ_HI_M,(VCP_ENERGY >= 68 AND LRL_UP));
+CHIP_TIGHT        :=IF(CHIP_VALID,CHIP_SQZ_HI_M,(VCP_ENERGY >= 65 AND LRL_UP));
 PRICE_N_LRL       :=C >= LRL_LINE * CORE_TOL AND C <= LRL_LINE * NEAR_MA_UP;
 
 SPR_LOW_N         :=LLV(L,SPR_N);
@@ -598,7 +615,8 @@ SPR_VOL_BASE      :=V_CALC < V_MA_SAFE * SPR_VOL_R AND C > O;
 SPRING_WASH       :=SPR_BREAK_BASE OR SPR_VOL_BASE;
 
 WASH_LL_DARK      :=IF(N_BAR > WASH_DARK_N,REF(LLV(M_DARK,WASH_DARK_N),1),M_DARK);
-WASH_FLOW_OK      :=M_DARK >= WASH_LL_DARK * WASH_DARK_K OR M_DARK > M_DARK_P1;
+WASH_DARK_TH      :=WASH_LL_DARK - ABS(WASH_LL_DARK) * (1 - WASH_DARK_K);
+WASH_FLOW_OK      :=M_DARK >= WASH_DARK_TH OR DARK_UP_FLAG;
 WASH_PREV_L       :=IF(N_BAR > 1,REF(LLV(L,WASH_LOW_N),1),L);
 WASH_REC_OK       :=(C - L) / RNG_SAFE >= WASH_REC_K OR (L < WASH_PREV_L AND C > PC1);
 WASH_SHD_OK       :=B_DN_SHD / RNG_SAFE >= W_SHD_MIN_R OR C > PC1;
@@ -636,6 +654,7 @@ WEAK_REB_DN       :=N_BAR > 2 AND POS_60 > WREB_POS AND C < PC1
 DIST_TRAP_FLT     :=IF(TRAP_EDGE_ON = 1,NOT(FALSE_BRK OR HI_OPEN_DUMP OR WEAK_REB_DN),1);
 
 V_SURGE_T         :=V_CALC > V_MAS_P1 * TOP_VOL_X;
+V_DN_HEAVY        :=V_CALC > V_MAS_P1 * TOP_DN_VOL_K;
 P_STAGNANT        :=PCT_CHG < TOP_CHG AND PCT_CHG > TOP_DROP AND B_UP_SHD > B_BODY;
 IN_HIGH_P         :=POS_60 > TOP_POS;
 DARK_DIVERG       :=M_DARK < M_DARK_P1 AND M_DARK > 0;
@@ -648,7 +667,7 @@ IDX_HEAVY_DN      :=IDX_TOP_ON = 1 AND NEAR_HI20 AND C < O
 
 TOP_RAW           :=(IN_HIGH_P AND ((V_SURGE_T AND P_STAGNANT)
                   OR IGN_TRAP
-                  OR (PCT_CHG < 0 AND V_UP_S)
+                  OR (PCT_CHG < 0 AND V_DN_HEAVY)
                   OR (DARK_DIVERG AND B_UP_SHD > B_BODY)
                   OR (TRAP_EDGE_ON = 1 AND (FALSE_BRK OR HI_OPEN_DUMP))))
                   OR IDX_HEAVY_DN;
@@ -657,50 +676,46 @@ TOP_CD_P1         :=IF(N_BAR > EXH_CD,REF(COUNT(TOP_RAW,EXH_CD),1),0);
 TOP_EXHAUST       :=TOP_RAW AND TOP_CD_P1 = 0;
 TOP_OK            :=NOT(IN_HIGH_P OR IGN_TRAP);
 
-{ ============ 十五：操盘痕迹识别引擎 ============ }
-{ 1. 对倒诱多 / 脉冲派发痕迹 }
-TRC_PUMP_V        :=VOL_RATIO >= IF(IS_MIN_BAR,1.85,1.65);
-TRC_PUMP_K        :=(B_UP_SHD > B_BODY * 1.10 AND (C - L) / RNG_SAFE < 0.45)
-                  OR (H > PREV_HH_B AND C < H * 0.992 AND PCT_CHG < 2.2);
-TRC_PUMP_RAW      :=TRC_ON = 1 AND POS_60 > 0.52 AND TRC_PUMP_V AND TRC_PUMP_K
-                  AND (DARK_ACCEL <= 0 OR M_DARK < M_DARK_P1 OR C < O);
+{ ============ 十五：操盘痕迹识别（10M专项优化） ============ }
+TRC_PUMP_V        :=VOL_RATIO >= IF(IS_MIN_BAR,2.05,1.65);
+TRC_PUMP_K        :=(B_UP_SHD > B_BODY * IF(IS_MIN_BAR,1.25,1.10) AND (C - L) / RNG_SAFE < IF(IS_MIN_BAR,0.40,0.45))
+                  OR (H > PREV_HH_B AND C < H * IF(IS_MIN_BAR,0.989,0.992) AND PCT_CHG < IF(IS_MIN_BAR,1.8,2.2));
+TRC_PUMP_RAW      :=TRC_ON = 1 AND POS_60 > IF(IS_MIN_BAR,0.56,0.52) AND TRC_PUMP_V AND TRC_PUMP_K
+                  AND ((DARK_ACCEL <= 0 AND M_DARK < M_DARK_P1) OR (C < O AND VOL_RATIO >= IF(IS_MIN_BAR,2.30,1.85)));
 TRC_PUMP_SIG      :=TRC_PUMP_RAW AND (IF(N_BAR > TRC_CD,REF(COUNT(TRC_PUMP_RAW,TRC_CD),1),0) = 0);
 
-{ 2. 洗盘式出货（伪洗盘：高位派发后重心下移、暗流失血） }
-TRC_FAKE_WSH      :=TRC_ON = 1 AND POS_60 > 0.48
-                  AND COUNT(TRC_PUMP_RAW OR TOP_RAW,8) >= 1
+TRC_FAKE_WSH      :=TRC_ON = 1 AND POS_60 > IF(IS_MIN_BAR,0.50,0.48)
+                  AND COUNT(TRC_PUMP_RAW OR TOP_RAW,IF(IS_MIN_BAR,7,8)) >= 1
                   AND M_DARK < 0 AND M_DARK <= M_DARK_P1
-                  AND C < HHV(C,6) * 0.985 AND NOT(LRL_UP_STRICT);
+                  AND C < HHV(C,IF(IS_MIN_BAR,5,6)) * IF(IS_MIN_BAR,0.986,0.985) AND NOT(LRL_UP_STRICT);
 
-{ 3. 向上试盘 / 测抛压痕迹 }
-TRC_TEST_K        :=H > PREV_HH_B AND B_UP_SHD >= B_BODY * 0.85
+TRC_TEST_K        :=H > PREV_HH_B AND B_UP_SHD >= B_BODY * IF(IS_MIN_BAR,0.78,0.85)
                   AND C >= LRL_LINE * 0.998 AND C >= O * 0.995;
-TRC_TEST_OK       :=TRC_ON = 1 AND POS_60 < 0.65 AND VOL_RATIO >= 1.30 AND VOL_RATIO <= 2.60
+TRC_TEST_OK       :=TRC_ON = 1 AND POS_60 < IF(IS_MIN_BAR,0.68,0.65)
+                  AND VOL_RATIO >= IF(IS_MIN_BAR,1.25,1.30) AND VOL_RATIO <= IF(IS_MIN_BAR,2.90,2.60)
                   AND TRC_TEST_K AND M_DARK > 0 AND SZ > 0 AND NOT(TRC_PUMP_RAW);
 TRC_TEST_SIG      :=TRC_TEST_OK AND (IF(N_BAR > TRC_CD,REF(COUNT(TRC_TEST_OK,TRC_CD),1),0) = 0);
 
-{ 4. 压盘吸筹痕迹 }
-TRC_SUPP_K        :=W_ER < 0.38 AND B_BODY / RNG_SAFE < 0.55
-                  AND C >= LRL_LINE * 0.992 AND C <= LRL_LINE * 1.035
-                  AND VOL_RATIO >= 0.75 AND VOL_RATIO <= 1.55;
-TRC_SUPP_CNT      :=COUNT(TRC_SUPP_K AND M_DARK > 0 AND DARK_ACCEL > 0,5) >= 3;
-TRC_SUPP_SIG      :=TRC_ON = 1 AND POS_60 < 0.45 AND TRC_SUPP_CNT AND M_DARK > M_DARK_P1
+TRC_SUPP_K        :=W_ER < IF(IS_MIN_BAR,0.42,0.38) AND B_BODY / RNG_SAFE < IF(IS_MIN_BAR,0.58,0.55)
+                  AND C >= LRL_LINE * 0.992 AND C <= LRL_LINE * IF(IS_MIN_BAR,1.038,1.035)
+                  AND VOL_RATIO >= IF(IS_MIN_BAR,0.70,0.75) AND VOL_RATIO <= IF(IS_MIN_BAR,1.60,1.55);
+TRC_SUPP_CNT      :=COUNT(TRC_SUPP_K AND M_DARK > 0 AND DARK_ACCEL > 0,IF(IS_MIN_BAR,6,5)) >= IF(IS_MIN_BAR,4,3);
+TRC_SUPP_SIG      :=TRC_ON = 1 AND POS_60 < IF(IS_MIN_BAR,0.50,0.45) AND TRC_SUPP_CNT AND M_DARK > M_DARK_P1
                   AND (IF(N_BAR > TRC_CD,REF(COUNT(TRC_SUPP_CNT,TRC_CD),1),0) = 0);
 
-{ 5. 破位诱空 / 黄金坑反包痕迹 }
-TRC_PIT_DN        :=REF(L < PREV_LOW_N OR C < LRL_LINE * 0.995,1)
-                  OR (N_BAR > 2 AND REF(L < PREV_LOW_N OR C < LRL_LINE * 0.995,2));
+TRC_PIT_BRK       :=L < PREV_LOW_N OR C < LRL_LINE * 0.995;
+TRC_PIT_DN        :=REF(TRC_PIT_BRK,1) OR (N_BAR > 2 AND REF(TRC_PIT_BRK,2));
 TRC_PIT_UP        :=C > LRL_LINE * 1.002 AND C > O AND C > PC1
-                  AND (C - L) / RNG_SAFE >= 0.60 AND VOL_RATIO >= 1.25
+                  AND (C - L) / RNG_SAFE >= IF(IS_MIN_BAR,0.65,0.60)
+                  AND VOL_RATIO >= IF(IS_MIN_BAR,1.35,1.25)
                   AND M_DARK > 0 AND DARK_ACCEL > 0 AND SZ_UP_FLAG;
-TRC_PIT_SIG       :=TRC_ON = 1 AND POS_60 < 0.55 AND TRC_PIT_DN AND TRC_PIT_UP
+TRC_PIT_SIG       :=TRC_ON = 1 AND POS_60 < IF(IS_MIN_BAR,0.58,0.55) AND TRC_PIT_DN AND TRC_PIT_UP
                   AND NOT(TRC_FAKE_WSH)
                   AND (IF(N_BAR > TRC_CD,REF(COUNT(TRC_PIT_DN AND TRC_PIT_UP,TRC_CD),1),0) = 0);
 
-{ 6. 痕迹联动过滤 }
 TRC_TRAP_BLK      :=TRC_ON = 1 AND (TRC_PUMP_RAW OR TRC_FAKE_WSH);
 
-{ ============ 十六：右侧点火、量能强势区与严苛主升开始 ============ }
+{ ============ 十六：右侧点火与严苛主升开始 ============ }
 HAS_WAS_ACCUM     :=COUNT(MAIN_ACCUM OR CHIP_TR_RAW,WAS_ACCUM_N) >= 1;
 NO_UPPER_TRAP     :=NOT(B_UP_SHD > B_BODY * TRAP_SHD_K AND C < H * TRAP_HI_K);
 
@@ -710,7 +725,7 @@ MICRO_BUY         :=C_BIAS_LRL > MICRO_MA AND VOL_RATIO > MICRO_VR AND C > O;
 HUNT_POWER        :=(M_DARK > DARK_IGN AND DARK_ACCEL > ACCEL_IGN) OR MICRO_BUY;
 IGN_CORE          :=HUNT_POWER AND SZ_UP_FLAG;
 Z_CHASE_OK        :=LRL_Z_SPACE <= IGN_Z_MAX;
-LRL_IGN_OK        :=LRL_UP_STRICT AND C >= LRL_LINE * IGN_LRL_TOL AND LRL_BULL_OK AND LRL_ANG_30_OK;
+LRL_IGN_OK        :=LRL_UP_STRICT AND C >= LRL_LINE * IGN_LRL_TOL AND LRL_BULL_OK;
 
 PREV_HH_FLT       :=IF(N_BAR > 1,REF(HHV(H,FLT_BRK_N),1),H);
 BRK_FLT_OK        :=H > PREV_HH_FLT AND C > PREV_C;
@@ -722,15 +737,13 @@ BOX_BRK_OK        :=IF(IS_MIN_BAR,
                   C >= BOX_TOP_C * 0.990);
 
 NO_TRAP_FLT       :=IF(ANTI_TRAP_FLT = 1,
-                  NOT(LRL_DN) AND NOT(LRL_FLAT) AND C > LRL_LINE AND LRL_BULL_OK
-                  AND DARK_UP_FLAG AND SZ_UP_FLAG AND M_DARK > 0 AND BOX_BRK_OK
-                  AND MID_LOW_V_FLT AND DIST_TRAP_FLT AND NOT(TRC_TRAP_BLK),
+                  LRL_BULL_OK AND FLOW_UP AND M_DARK > 0 AND BOX_BRK_OK
+                  AND MID_LOW_V_FLT AND DIST_TRAP_FLT AND NOT(TRC_TRAP_BLK) AND M15_OPEN_OK,
                   1);
 
 LOW_IGNIT_BASE    :=POS_60 < IGN_POS_MX
                   AND IGN_CHIP_OK
-                  AND C > O AND C > PC1
-                  AND VOL_STR_HI AND VOL_RATIO > IGN_VR
+                  AND VOL_STR_HI
                   AND IGN_CORE
                   AND M_DARK > DARK_IGN
                   AND LRL_IGN_OK
@@ -743,16 +756,15 @@ LOW_IGNIT_BASE    :=POS_60 < IGN_POS_MX
                   AND TOP_OK;
 
 HONG_STR_BASE     :=HONG_BOOST = 1 AND WARM_OK AND TOP_OK AND ELDER_OK
-                  AND POS_60 < HONG_POS_MX AND LRL_UP_STRICT AND C > LRL_LINE AND LRL_BULL_OK AND LRL_ANG_30_OK
-                  AND C > O AND C > PC1
-                  AND VOL_STR_HI AND VOL_RATIO > HONG_VR AND SZ_UP_FLAG AND DARK_UP_FLAG AND M_DARK > DARK_IGN
+                  AND POS_60 < HONG_POS_MX AND LRL_UP_STRICT AND LRL_BULL_OK
+                  AND VOL_STR_HI AND VOL_RATIO > HONG_VR AND FLOW_UP AND M_DARK > DARK_IGN
                   AND NO_TRAP_FLT;
 HONG_STRIKE       :=IF(MAIN_ONLY_FLT = 1 OR IS_MIN_BAR,
                   HONG_STR_BASE AND LRL_SLOPE_P > LRL_FLAT_TH * MAIN_WAVE_K,
                   HONG_STR_BASE);
 
-MAIN_SLP_OK       :=LRL_SLOPE_P > LRL_FLAT_TH * MAIN_SLP_K AND LRL_SLOPE_P > LRL_SLP_P1 AND LRL_ANG_30_OK;
-MAIN_FLOW_OK      :=SZ_UP_FLAG AND DARK_UP_FLAG AND M_DARK > DARK_IGN AND DARK_ACCEL > 0;
+MAIN_SLP_OK       :=LRL_SLOPE_P > LRL_FLAT_TH * MAIN_SLP_K AND LRL_SLOPE_P >= LRL_SLP_P1 * 0.93;
+MAIN_FLOW_OK      :=FLOW_UP AND M_DARK > DARK_IGN AND DARK_ACCEL > 0;
 MAIN_VOL_OK       :=VOL_STR_HI AND VOL_RATIO >= VOL_HI_TH * M_START_VR_K;
 M_START_BAR_OK    :=C > O AND C > PC1 AND (C - O) / RNG_SAFE >= M_START_BD_R AND NO_UPPER_TRAP;
 
@@ -761,21 +773,23 @@ REAL_MAIN_START   :=LRL_UP_STRICT AND LRL_BULL_OK AND MAIN_SLP_OK AND MAIN_FLOW_
                   AND NO_TRAP_FLT AND POS_60 < MAIN_POS_MX AND WARM_OK;
 
 MAIN_TUP_RAW      :=REAL_MAIN_START AND (LRL_TURN_UP OR LOW_IGNIT_BASE OR HONG_STRIKE);
-MAIN_TUP_CD_P1    :=IF(N_BAR > MAIN_TURN_CD,REF(COUNT(MAIN_TUP_RAW,MAIN_TURN_CD),1),0);
+MAIN_TUP_CD_P1    :=IF(N_BAR > MTURN_CD,REF(COUNT(MAIN_TUP_RAW,MTURN_CD),1),0);
 MAIN_TURN_UP      :=MAIN_TUP_RAW AND MAIN_TUP_CD_P1 = 0;
 
-{ ============ 十七：猎狐反击（中低量能区封锁反抽 + 阻力线下封锁） ============ }
+{ ============ 十七：猎狐反击 ============ }
 FOX_DOWN_POS      :=POS_60 < FOX_POS AND TREND_AMP_OK;
 FOX_VOL_DRY       :=V_CALC < V_MA_SAFE * FOX_VOL_R AND B_BODY < RNG_SAFE * FOX_BODY_R;
-FOX_TURN          :=DARK_UP_FLAG AND M_DARK > 0 AND SZ_UP_FLAG AND SZ > 0 AND VOL_SLW_UP AND MID_LOW_V_FLT;
-FOX_TRAP_OK       :=IF(ANTI_TRAP_FLT = 1,LRL_UP AND C > LRL_LINE AND LRL_BULL_OK AND C > O AND C > PC1 AND DIST_TRAP_FLT AND NOT(TRC_TRAP_BLK),1);
+FOX_TURN          :=FLOW_UP AND M_DARK > 0 AND SZ > 0 AND VOL_SLW_UP AND MID_LOW_V_FLT;
+FOX_TRAP_OK       :=IF(ANTI_TRAP_FLT = 1,
+                  LRL_UP AND LRL_BULL_OK AND C > O AND C > PC1
+                  AND DIST_TRAP_FLT AND NOT(TRC_TRAP_BLK) AND M15_OPEN_OK,
+                  1);
 FOX_RAW           :=FOX_DOWN_POS AND FOX_VOL_DRY AND FOX_TURN AND FOX_TRAP_OK AND WARM_OK AND TOP_OK;
 FOX_CD_P1         :=IF(N_BAR > FOX_CD,REF(COUNT(FOX_RAW,FOX_CD),1),0);
 FOX_HUNT          :=FOX_RAW AND FOX_CD_P1 = 0;
 
 { ============ 十八：四线共振 ============ }
 V_UP_FLAG         :=VOL_RATIO > GZ_VOL_R AND VOL_SLW_UP;
-SZ_DARK_UP        :=SZ_UP_FLAG AND DARK_UP_FLAG;
 
 BASE_UP_PCT       :=(C - LLV_BASE) / MAX(LLV_BASE,EPS) * 100;
 BASE_UP_OK        :=BASE_UP_PCT >= GZ_UP_MIN AND BASE_UP_PCT <= GZ_UP_MAX;
@@ -789,15 +803,15 @@ PCT_OK            :=IF(IS_DAY_BAR,
 
 GZ_TOP            :=IF(GZ_TOP_ON = 1,TOP_OK,1);
 
-GZ_BASE           :=LRL_UP_STRICT AND LRL_BULL_OK AND SZ_DARK_UP AND V_UP_FLAG AND WARM_OK
+GZ_BASE           :=LRL_UP_STRICT AND LRL_BULL_OK AND FLOW_UP AND V_UP_FLAG AND WARM_OK
                   AND BASE_UP_OK AND PCT_OK;
-GZ_EXTRA          :=C > LRL_LINE AND ELDER_OK AND GZ_TOP AND VTRD_OK AND NO_TRAP_FLT;
+GZ_EXTRA          :=ELDER_OK AND GZ_TOP AND VTRD_OK AND NO_TRAP_FLT;
 
 GONGZHEN_OK       :=GZ_BASE AND GZ_EXTRA;
 GONGZHEN_P1       :=IF(N_BAR > 1,REF(GONGZHEN_OK,1),0);
 GONGZHEN_SIG      :=GONGZHEN_OK AND NOT(GONGZHEN_P1);
 
-{ ============ 十九：洪荒双波洗盘与二杀节奏 ============ }
+{ ============ 十九：双波洗盘与二杀节奏 ============ }
 RHY_HH            :=HHV(H,RHY_WIN_N);
 RHY_LL            :=LLV(L,RHY_WIN_N);
 RHY_PUSH_OK       :=(RHY_HH - RHY_LL) / MAX(RHY_LL,EPS) * 100 >= RHY_PUSH_PCT;
@@ -835,13 +849,13 @@ W2_SIG            :=W2_RAW AND W2_CD_P1 = 0;
 
 FL2_LOW_N         :=LLV(L,RHY_LL_N);
 FL2_PREV_LOW      :=IF(N_BAR > 1,REF(FL2_LOW_N,1),L);
-FL2_FLOW_OK       :=VOL_RATIO <= FL2_VOL_MAX AND (M_DARK >= WASH_LL_DARK * WASH_DARK_K OR SZ_UP_FLAG);
+FL2_FLOW_OK       :=VOL_RATIO <= FL2_VOL_MAX AND (M_DARK >= WASH_DARK_TH OR SZ_UP_FLAG);
 FL2_RAW           :=N_BAR > RHY_FL2_MINB AND RHY_PUSH_OK AND RHY_PULL_OK AND RHY_F1_OK
-                  AND L < FL2_PREV_LOW AND (LRL_DN OR LRL_FLAT) AND FL2_FLOW_OK;
+                  AND L < FL2_PREV_LOW AND NOT(LRL_UP) AND FL2_FLOW_OK;
 FL2_CD_P1         :=IF(N_BAR > RHY_MARK_CD,REF(COUNT(FL2_RAW,RHY_MARK_CD),1),0);
 FL2_SIG           :=FL2_RAW AND FL2_CD_P1 = 0;
 
-{ ============ 二十：空间评估、低阻高赔率因子与最终点火 ============ }
+{ ============ 二十：空间评估、低阻高赔率与最终点火 ============ }
 SPACE_CAP_H       :=IF(SPACE_CAP_MODE = 1,MAX(HH_BASE,RHY_HH),HH_BASE);
 EFF_RWD           :=MAX(SPACE_CAP_H - C,0);
 UP_SPACE_PCT      :=EFF_RWD / MAX(C,EPS) * 100;
@@ -850,7 +864,8 @@ SPACE_OK          :=UP_SPACE_PCT >= LRES_SPC_MIN AND LRL_Z_SPACE <= LRES_Z_MAX;
 SQZ_READY         :=VCP_ENERGY >= LRES_VCP_MIN OR HAS_LOCK_BASE OR RHY_STRUCT;
 BODY_SOLID        :=C > O AND (C - L) / RNG_SAFE >= LRES_CL_MIN AND VOL_RATIO >= LRES_VOL_MIN;
 LOW_RES_EDGE      :=SPACE_OK AND SQZ_READY AND BODY_SOLID
-                  AND LRL_BULL_OK AND C > LRL_LINE AND DIST_TRAP_FLT AND MID_LOW_V_FLT AND WARM_OK AND NOT(TRC_TRAP_BLK);
+                  AND LRL_BULL_OK AND DIST_TRAP_FLT AND MID_LOW_V_FLT AND WARM_OK
+                  AND NOT(TRC_TRAP_BLK) AND M15_OPEN_OK;
 LOW_RES_FLT       :=IF(LOW_RES_ON = 1,LOW_RES_EDGE,1);
 LRES_CD_P1        :=IF(N_BAR > LRES_CD,REF(COUNT(LOW_RES_EDGE,LRES_CD),1),0);
 LOW_RES_SIG       :=LOW_RES_EDGE AND LRES_CD_P1 = 0;
@@ -860,11 +875,12 @@ GZ_BRK_BOX        :=C > GZ_BOX_C AND BOX_BRK_OK;
 GZ_HAS_BASE       :=COUNT(W1_COND OR W2_COND OR FL2_RAW OR MAIN_ACCUM OR CHIP_TR_RAW OR HONG_STRIKE,GZ_BASE_N) >= 1;
 
 GZ_MAIN_RAW       :=GZ_MAIN_ON = 1 AND GONGZHEN_SIG AND (GZ_BRK_BOX OR HONG_STRIKE)
-                  AND GZ_HAS_BASE AND TOP_OK AND NO_TRAP_FLT AND MAIN_VOL_OK AND M_START_BAR_OK;
+                  AND GZ_HAS_BASE AND TOP_OK AND NO_TRAP_FLT AND MAIN_VOL_OK AND M_START_BAR_OK
+                  AND LIVE_OK;
 GZ_MAIN_CD        :=IF(N_BAR > GZ_CD,REF(COUNT(GZ_MAIN_RAW,GZ_CD),1),0);
 GZ_MAIN_SIG       :=GZ_MAIN_RAW AND GZ_MAIN_CD = 0;
 
-MAIN_UP_BASE      :=(RHY_STRUCT OR GZ_HAS_BASE) AND REAL_MAIN_START AND LOW_RES_FLT;
+MAIN_UP_BASE      :=(RHY_STRUCT OR GZ_HAS_BASE) AND REAL_MAIN_START AND LOW_RES_FLT AND LIVE_OK;
 MAIN_UP_RAW       :=IF(MAIN_ONLY_FLT = 1 OR IS_MIN_BAR,
                   MAIN_UP_BASE AND BOX_BRK_OK,
                   MAIN_UP_BASE);
@@ -875,27 +891,29 @@ IGN_STRUCT_OK     :=IF(IS_MIN_BAR,
                   (HAS_LOCK_BASE OR RHY_STRUCT) AND NO_TRAP_FLT,
                   HAS_LOCK_BASE OR RHY_STRUCT OR HONG_STRIKE);
 
-{ ============ 二十B：15分钟短线波段 · 走稳与突破后出手闸门 ============ }
+{ ============ 二十B：短周期走稳与平台放量起爆闸门 ============ }
 M15_PREV_LL       :=IF(N_BAR > 1,REF(LLV(L,M15_LOW_N),1),L);
 M15_NO_NEW_L      :=L >= M15_PREV_LL OR (L < M15_PREV_LL AND C > O AND C > PC1 AND (C - L) / RNG_SAFE >= 0.55);
 M15_STEADY_OK     :=NOT(LRL_DN) AND C >= LRL_LINE * M15_LRL_TOL AND M15_NO_NEW_L
-                  AND (DARK_UP_FLAG OR SZ_UP_FLAG) AND DIST_TRAP_FLT AND NOT(TRC_TRAP_BLK);
-M15_BRK_OK        :=LRL_UP_STRICT AND LRL_BULL_OK AND LRL_ANG_30_OK AND C > O AND C > PC1
-                  AND (BOX_BRK_OK OR BRK_FLT_OK) AND VOL_RATIO >= M15_BRK_VR AND DIST_TRAP_FLT AND NOT(TRC_TRAP_BLK);
-M15_GATE_OK       :=IF(M15_WP_ON = 1 AND IS_M15_BAR,(M15_STEADY_OK OR M15_BRK_OK),1);
+                  AND (DARK_UP_FLAG OR SZ_UP_FLAG) AND DIST_TRAP_FLT AND NOT(TRC_TRAP_BLK) AND M15_OPEN_OK;
 
-M15_WP_RAW        :=IS_M15_BAR AND (M15_STEADY_OK OR M15_BRK_OK)
-                  AND C > O AND C > PC1 AND VOL_RATIO >= M15_BRK_VR AND WARM_OK AND TOP_OK;
+M15_BOXN_C        :=IF(N_BAR > 1,REF(HHV(C,M15_BOX_N),1),C);
+M15_BRK_OK        :=LRL_UP_STRICT AND LRL_BULL_OK
+                  AND (BOX_BRK_OK OR C > M15_BOXN_C) AND VOL_RATIO >= M15_BRK_VR
+                  AND (C - L) / RNG_SAFE >= 0.65 AND DIST_TRAP_FLT AND NOT(TRC_TRAP_BLK) AND M15_OPEN_OK;
+M15_GATE_OK       :=IF(M15_WP_ON = 1 AND (IS_M15_BAR OR IS_MIN_BAR),(M15_STEADY_OK OR M15_BRK_OK),1);
+
+M15_WP_RAW        :=(IS_M15_BAR OR IS_MIN_BAR) AND M15_BRK_OK AND WARM_OK AND TOP_OK AND LIVE_OK;
 M15_WP_CD_P1      :=IF(N_BAR > M15_WP_CD,REF(COUNT(M15_WP_RAW,M15_WP_CD),1),0);
 M15_WP_SIG        :=M15_WP_RAW AND M15_WP_CD_P1 = 0;
 
 SPARK_RAW         :=((LOW_IGNIT_BASE AND IGN_STRUCT_OK AND MAIN_VOL_OK) OR (HONG_STRIKE AND M_START_BAR_OK))
-                  AND LRL_BULL_OK AND MID_LOW_V_FLT AND LOW_RES_FLT AND M15_GATE_OK;
+                  AND LRL_BULL_OK AND MID_LOW_V_FLT AND LOW_RES_FLT AND M15_GATE_OK AND LIVE_OK;
 SPARK_CD_P1       :=IF(N_BAR > SPARK_CD,REF(COUNT(SPARK_RAW,SPARK_CD),1),0);
 SPARK_BAR         :=SPARK_RAW AND SPARK_CD_P1 = 0;
 BUY_SIG           :=SPARK_BAR;
 
-{ ============ 二十一：持仓与动态止损（三遍迭代，逻辑不变） ============ }
+{ ============ 二十一：持仓与动态止损（三遍迭代） ============ }
 CR_USE            :=IF(IS_MIN_BAR,CR_MIN,CR_NRM);
 RAW_BRK           :=C < LRL_LINE * CR_USE;
 EXH_EXIT          :=TOP_EXHAUST AND ELDER_RED_X;
@@ -970,16 +988,17 @@ HOLD_ST           :=HAS_BUY AND (LAST_CRASH > B_CNT);
 HOLD_PRV          :=IF(N_BAR > 1,REF(HOLD_ST,1),0);
 EXIT_BAR          :=HOLD_PRV AND NOT(HOLD_ST);
 
-{ ============ 二十二：试错埋伏（15分钟增加走稳/突破防低吸闸门 + 封锁伪洗盘） ============ }
+{ ============ 二十二：试错埋伏 ============ }
 RAW_EXHAUS        :=(B_BODY / RNG_SAFE < BODY_SH)
                   AND (V_CALC < V_MAS * SHR_R)
                   AND C >= LRL_LINE * CORE_TOL
                   AND C <= LRL_LINE * MA_UP
                   AND POS_60 < EXH_POS;
 
-TRY_CORE          :=M_DARK > 0 AND SZ > 0 AND LRL_UP AND LRL_BULL_OK AND TREND_AMP_OK AND MID_LOW_V_FLT AND DIST_TRAP_FLT AND NOT(TRC_FAKE_WSH);
+TRY_CORE          :=M_DARK > 0 AND SZ > 0 AND NOT(LRL_DN) AND C >= LRL_LINE * 0.998
+                  AND TREND_AMP_OK AND DIST_TRAP_FLT AND NOT(TRC_FAKE_WSH) AND M15_NO_NEW_L;
 TRY_CAND          :=RAW_EXHAUS AND TRY_CORE AND NOT(HOLD_ST)
-                  AND WARM_OK AND TOP_OK AND POS_60 < TRY_POS AND M15_GATE_OK;
+                  AND WARM_OK AND TOP_OK AND POS_60 < TRY_POS AND M15_GATE_OK AND LIVE_OK;
 TRY_CD_P1         :=IF(N_BAR > TRY_CD,REF(COUNT(TRY_CAND,TRY_CD),1),0);
 TRY_BUY           :=TRY_CAND AND TRY_CD_P1 = 0;
 IS_SUMMER         :=HOLD_ST AND MAX_GAIN > STR_GAIN_PCT;
@@ -993,7 +1012,7 @@ NOT_HOLD          :=NOT(HOLD_ST);
 RUN_LEN           :=MAX(IF(COUNT(NOT_HOLD,0) > 0,BARSLAST(NOT_HOLD),N_BAR),1);
 D_STOP_VAL        :=IF(HOLD_ST,HHV(STOP_RATCH,RUN_LEN),DRAWNULL);
 
-{ ============ 二十三B：大盘指数相对强弱引擎（INDEXC 基准） ============ }
+{ ============ 二十三B：大盘相对强弱 ============ }
 IDX_C_NOW         :=INDEXC;
 IDX_PC1           :=IF(N_BAR > 1 AND REF(IDX_C_NOW,1) > 0,REF(IDX_C_NOW,1),IDX_C_NOW);
 IDX_PCT           :=IF(IDX_PC1 > 0,(IDX_C_NOW - IDX_PC1) / IDX_PC1 * 100,0);
@@ -1046,7 +1065,7 @@ STICKLINE(GZ_MAIN_SIG,C,O,2,0),COLOR00FF00;
 STICKLINE(FOX_HUNT,H,L,2,0),COLORFF33FF;
 STICKLINE(TOP_EXHAUST,H,L,2,0),COLORFF00FF;
 
-DRAWTEXT(TRY_BUY,LB1,'埋(水下)'),COLOR00FFFF;
+DRAWTEXT(TRY_BUY,LB1,IF(IS_M15_BAR OR IS_MIN_BAR,'埋(企稳)','埋(水下)')),COLOR00FFFF;
 DRAWTEXT(ACCUM_MARK = 1 AND ACCUM_SIG,LB2,'⊕【水下建仓】'),COLORFF9900;
 DRAWTEXT(CHIP_TR_OK,LB3,'▅【主力高度锁死】'),COLOR00FFFF;
 DRAWTEXT(SPARK_MARK = 1 AND SPARK_BAR,LB4,'★【点火】'),COLORFFFF00;
@@ -1097,7 +1116,8 @@ DRAWNUMBER_FIX(IS_LAST AND CHIP_VALID,0.08,0.91,0,ROUND(CHIP_CONC*10)/10),COLORF
 DRAWTEXT_FIX(IS_LAST AND CHIP_SQZ_HI_M,0.13,0.91,0,'[高度挤压/锁死]'),COLOR00FF88;
 DRAWTEXT_FIX(IS_LAST AND CHIP_SQZ_MID_M,0.13,0.91,0,'[温和挤压中]'),COLOR00FFFF;
 DRAWTEXT_FIX(IS_LAST AND CHIP_SQZ_LO_M,0.13,0.91,0,'[筹码发散中]'),COLORFF007F;
-DRAWTEXT_FIX(IS_LAST AND NOT(CHIP_VALID),0.13,0.91,0,'[筹码仅日线有效]'),COLOR888888;
+DRAWTEXT_FIX(IS_LAST AND NOT(CHIP_VALID) AND (IS_M15_BAR OR IS_MIN_BAR),0.13,0.91,0,'[短周期节奏模式]'),COLOR00FFFF;
+DRAWTEXT_FIX(IS_LAST AND NOT(CHIP_VALID) AND NOT(IS_M15_BAR) AND NOT(IS_MIN_BAR),0.13,0.91,0,'[筹码仅日线有效]'),COLOR888888;
 
 DRAWTEXT_FIX(IS_LAST,0.00,0.94,0,'【主力抬轿生命周期】'),COLOR00CCFF;
 DRAWTEXT_FIX(IS_LAST AND P_S1,0.09,0.94,0,'状态1: 水下潜伏'),COLORFF9900;
@@ -1121,10 +1141,8 @@ DRAWTEXT_FIX(IS_LAST AND VTRD_OK,0.34,0.97,0,'[量势向上]'),COLORFF00FF;
 DRAWTEXT_FIX(IS_LAST AND NOT(VTRD_OK),0.34,0.97,0,'[量势偏平]'),COLOR666666;
 
 DRAWTEXT_FIX(IS_LAST AND LRL_ON = 1 AND LRL_UP,0.41,0.97,0,'[阻力向上]'),COLOR00FF88;
-DRAWNUMBER_FIX(IS_LAST AND LRL_ON = 1 AND LRL_UP AND ANG_IS_GRN,0.455,0.97,0,ROUND(LRL_ANG_DEG*10)/10),COLOR00FF88;
-DRAWTEXT_FIX(IS_LAST AND LRL_ON = 1 AND LRL_UP AND ANG_IS_GRN,0.48,0.97,0,'°'),COLOR00FF88;
-DRAWNUMBER_FIX(IS_LAST AND LRL_ON = 1 AND LRL_UP AND NOT(ANG_IS_GRN),0.455,0.97,0,ROUND(LRL_ANG_DEG*10)/10),COLORCCCCCC;
-DRAWTEXT_FIX(IS_LAST AND LRL_ON = 1 AND LRL_UP AND NOT(ANG_IS_GRN),0.48,0.97,0,'°'),COLORCCCCCC;
+DRAWTEXT_FIX(IS_LAST AND LRL_ON = 1 AND LRL_UP AND ANG_IS_GRN,0.455,0.97,0,STRCAT(VAR2STR(ROUND(LRL_ANG_DEG*10)/10,1),'°')),COLOR00FF88;
+DRAWTEXT_FIX(IS_LAST AND LRL_ON = 1 AND LRL_UP AND NOT(ANG_IS_GRN),0.455,0.97,0,STRCAT(VAR2STR(ROUND(LRL_ANG_DEG*10)/10,1),'°')),COLORCCCCCC;
 
 DRAWTEXT_FIX(IS_LAST AND LRL_ON = 1 AND LRL_FLAT,0.41,0.97,0,'[阻力走平]'),COLORFFFFFF;
 DRAWTEXT_FIX(IS_LAST AND LRL_ON = 1 AND LRL_DN,0.41,0.97,0,'[阻力向下]'),COLORFF007F;
@@ -1154,3 +1172,7 @@ DRAWTEXT_FIX(IS_LAST AND RS_ON = 1 AND NOT(RS_ANTI_DROP) AND NOT(RS_LEAD_STRONG)
 DRAWTEXT_FIX(IS_LAST AND RS_ON = 1 AND NOT(RS_ANTI_DROP) AND NOT(RS_LEAD_STRONG) AND NOT(RS_WEAK_LAG),0.00,0.76,0,'[大盘对比: 随大盘同步]'),COLOR888888;
 
 DRAWTEXT_FIX(IS_LAST AND IS_LIVE,0.66,0.97,0,'[盘中信号: 已成交口径]'),COLORFFCC00;
+
+DRAWNUMBER_FIX(IS_LAST AND PRD_DEBUG = 1,0.75,0.91,0,PERIOD),COLORFFFFFF;
+DRAWTEXT_FIX(IS_LAST AND PRD_DEBUG = 1 AND IS_M10_BAR,0.78,0.91,0,'[识别为10M]'),COLORFFFFFF;
+DRAWTEXT_FIX(IS_LAST AND PRD_DEBUG = 1 AND NOT(IS_M10_BAR),0.78,0.91,0,'[非10M周期]'),COLOR888888;
